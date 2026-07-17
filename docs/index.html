@@ -3,70 +3,164 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>ml-ads-intelligence-sample — leakage-free backtest</title>
+  <title>ml-ads-intelligence-sample — interactive backtest</title>
   <style>
-    :root { --bg:#0d1117; --card:#161b22; --line:#30363d; --fg:#e6edf3; --dim:#8b949e; --accent:#2f81f7; --warn:#f0883e; }
-    * { box-sizing: border-box; }
-    body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.6 -apple-system,"Segoe UI",Roboto,sans-serif; }
-    .wrap { max-width: 820px; margin:0 auto; padding:40px 20px 80px; }
-    h1 { font-size:25px; margin:0 0 6px; }
-    .lede { color:var(--dim); margin:0 0 26px; }
-    .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; margin:18px 0; }
-    img { max-width:100%; border-radius:10px; border:1px solid var(--line); background:#fff; }
-    table { width:100%; border-collapse:collapse; margin-top:8px; }
-    th,td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); }
-    th { color:var(--dim); font-size:13px; } td.n { text-align:right; font-variant-numeric:tabular-nums; }
-    .big { font-size:22px; font-weight:700; }
-    .good { color:#3fb950; } .warn { color:var(--warn); }
-    code { background:#1f2630; padding:1px 6px; border-radius:5px; font-size:13px; }
-    a { color:var(--accent); }
-    .foot { color:var(--dim); font-size:13px; margin-top:30px; border-top:1px solid var(--line); padding-top:16px; }
+    :root{--bg:#0d1117;--card:#161b22;--line:#30363d;--fg:#e6edf3;--dim:#8b949e;--accent:#2f81f7;--good:#3fb950;--warn:#f0883e}
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.6 -apple-system,"Segoe UI",Roboto,sans-serif}
+    .wrap{max-width:820px;margin:0 auto;padding:32px 20px 80px}
+    h1{font-size:22px;margin:0 0 6px}.lede{color:var(--dim);margin:0 0 20px}
+    .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin:14px 0}
+    .ctl{display:grid;grid-template-columns:150px 1fr 56px;align-items:center;gap:12px;margin:10px 0}
+    .ctl label{color:var(--dim);font-size:13px}
+    .ctl output{text-align:right;font-variant-numeric:tabular-nums}
+    input[type=range]{width:100%;accent-color:var(--accent)}
+    button{background:#1f6feb33;color:var(--fg);border:1px solid #1f6feb;border-radius:8px;padding:9px 15px;cursor:pointer;font-size:14px;font-weight:600;margin-top:6px}
+    .nums{display:flex;gap:26px;flex-wrap:wrap;margin-top:6px}
+    .nums .big{font-size:24px;font-weight:800}
+    .good{color:var(--good)}.warn{color:var(--warn)}.dim{color:var(--dim);font-size:12px}
+    svg{width:100%;height:200px;display:block}
+    .legend{display:flex;gap:16px;font-size:12px;color:var(--dim);margin-top:6px;flex-wrap:wrap}
+    .sw{display:inline-block;width:11px;height:11px;border-radius:3px;vertical-align:middle;margin-right:5px}
+    .expl{color:var(--dim);font-size:13px;margin-top:8px}
+    .foot{color:var(--dim);font-size:12.5px;margin-top:22px;border-top:1px solid var(--line);padding-top:14px}
+    a{color:var(--accent)}
+    .busy{opacity:.5}
   </style>
 </head>
 <body>
   <div class="wrap">
-    <h1>ml-ads-intelligence-sample</h1>
-    <p class="lede">An honestly-backtested ad-profitability model. The point isn't the model —
-      it's the <strong>evaluation</strong>: campaign outcomes overlap in time, so a naive
-      cross-validation leaks the future and inflates the score. This uses a
-      <strong>purged, embargoed walk-forward</strong> (López de Prado) and shows the leaky
-      baseline side-by-side. All data is synthetic and deterministic.</p>
+    <h1>ml-ads-intelligence-sample · interactive backtest</h1>
+    <p class="lede">The <strong>actual leakage-free backtest runs in your browser</strong> — a logistic-regression
+      model, rank-based AUC, and a <strong>purged, embargoed walk-forward</strong> (López de Prado). Drag the
+      embargo and fold count and watch the honest score move, contrasted with the leaky random k-fold. Synthetic
+      campaigns with overlapping forward-looking labels.</p>
 
     <div class="card">
-      <img src="backtest.png" alt="Honest walk-forward AUC per fold vs leaky k-fold" />
+      <div class="ctl"><label>Embargo (days)</label><input id="emb" type="range" min="0" max="12" value="5"><output id="o_emb">5</output></div>
+      <div class="ctl"><label>Folds</label><input id="folds" type="range" min="3" max="8" value="5"><output id="o_folds">5</output></div>
+      <button id="run">▶ Run backtest</button>
+      <div class="nums" id="nums" style="margin-top:14px"></div>
+      <p class="expl" id="expl"></p>
     </div>
 
     <div class="card">
-      <div style="display:flex; gap:24px; flex-wrap:wrap;">
-        <div><div class="dim">Honest walk-forward (purged + embargoed)</div><div class="big good">mean AUC 0.62</div></div>
-        <div><div class="dim">Leaky random k-fold (ignores time)</div><div class="big warn">AUC 0.68</div></div>
-        <div><div class="dim">Leakage inflation</div><div class="big warn">+0.05</div></div>
+      <svg id="chart" viewBox="0 0 700 200" preserveAspectRatio="none"></svg>
+      <div class="legend">
+        <span><span class="sw" style="background:#2f81f7"></span>Honest walk-forward (per fold)</span>
+        <span><span class="sw" style="background:#f0883e"></span>Leaky k-fold (mean)</span>
+        <span><span class="sw" style="background:#8b949e"></span>Random (0.5)</span>
       </div>
-      <p style="margin:14px 0 0; color:var(--dim);">The leaky k-fold reports ~0.05 AUC higher than the
-        honest backtest — a number you'd never reproduce in production. That gap is the whole point.</p>
     </div>
 
-    <div class="card">
-      <strong>Honest walk-forward, AUC per fold (time →)</strong>
-      <table>
-        <thead><tr><th>Fold</th><th>Test days</th><th class="n">ROC-AUC</th></tr></thead>
-        <tbody>
-          <tr><td>1</td><td>70–138</td><td class="n">0.375</td></tr>
-          <tr><td>2</td><td>139–207</td><td class="n">0.822</td></tr>
-          <tr><td>3</td><td>208–276</td><td class="n">0.594</td></tr>
-          <tr><td>4</td><td>277–345</td><td class="n">0.774</td></tr>
-          <tr><td>5</td><td>346–414</td><td class="n">0.557</td></tr>
-        </tbody>
-      </table>
-      <p style="margin:10px 0 0; color:var(--dim);">Per-fold AUCs expose regime risk (fold 1 dips below
-        0.5 on an adverse extrapolated regime) that an averaged random CV hides completely.</p>
-    </div>
-
-    <div class="foot">
-      Reproduce: <code>pip install -r requirements.txt &amp;&amp; python demo.py</code> ·
-      numpy-only model + rank-based AUC, no sklearn · 17/17 tests ·
-      <a href="https://github.com/pvom/ml-ads-intelligence-sample">source on GitHub</a>. Synthetic data.
-    </div>
+    <div class="foot">Model + AUC + purged CV ported from the repo (numpy → JS), running on ~2,490 synthetic
+      campaign-days. Set embargo below the 5-day label horizon and the leak grows.
+      <a href="https://github.com/pvom/ml-ads-intelligence-sample">Source on GitHub</a>. Synthetic data.</div>
   </div>
+
+<script>
+// ---------- deterministic RNG ----------
+function mulberry32(a){return function(){a|=0;a=(a+0x6d2b79f5)|0;let t=Math.imul(a^(a>>>15),1|a);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296;};}
+let rng=mulberry32(20260717);
+let spare=null;
+function gauss(){if(spare!==null){const s=spare;spare=null;return s;}let u=0,v=0;while(u===0)u=rng();while(v===0)v=rng();const m=Math.sqrt(-2*Math.log(u));spare=m*Math.sin(2*Math.PI*v);return m*Math.cos(2*Math.PI*v);}
+
+// ---------- synthetic data (port of data/gen.py) ----------
+const N_DAYS=420,HORIZON=5,CPD=6;
+const CH=[['search',0.4],['social',0.15],['display',-0.25],['video',0.1]];
+let DATA=null;
+function genData(){
+  rng=mulberry32(20260717);spare=null;
+  const mret=new Array(N_DAYS).fill(0);
+  for(let t=1;t<N_DAYS;t++)mret[t]=0.86*mret[t-1]+gauss();
+  const fwd=new Array(N_DAYS).fill(0);
+  for(let t=0;t<N_DAYS;t++){let s=0;for(let k=1;k<=HORIZON;k++)if(t+k<N_DAYS)s+=mret[t+k];fwd[t]=s;}
+  const X=[],y=[],day=[];
+  for(let d=0;d<N_DAYS-HORIZON;d++){
+    let mo=0,cnt=0;for(let k=Math.max(0,d-5);k<d;k++){mo+=mret[k];cnt++;}mo=cnt?mo/cnt:0;
+    for(let j=0;j<CPD;j++){
+      const chIdx=Math.floor(rng()*4);const chb=CH[chIdx][1];
+      const ctr=Math.min(Math.max(betaish(2,60)+0.005,0.001),0.2);
+      const cpc=Math.min(Math.max(gammaish(2,0.25),0.05),5);
+      const impr=Math.exp(9.5+0.6*gauss());
+      const aud=Math.exp(11+0.5*gauss());
+      const creative=Math.min(Math.max(0.5+0.18*gauss(),0),1);
+      const spend=impr*ctr*cpc;
+      const logit=0.9*fwd[d]+0.8*creative+chb-0.4*(cpc-1)+0.6*gauss();
+      const label=logit>0?1:0;
+      const oh=[0,0,0,0];oh[chIdx]=1;
+      X.push([mo,ctr,cpc,Math.log1p(impr),Math.log1p(aud),creative,Math.log1p(spend),...oh]);
+      y.push(label);day.push(d);
+    }
+  }
+  return {X,y,day};
+}
+function betaish(a,b){let s=0;for(let i=0;i<a;i++)s+=-Math.log(rng());let s2=0;for(let i=0;i<b;i++)s2+=-Math.log(rng());return s/(s+s2);}
+function gammaish(k,theta){let s=0;for(let i=0;i<k;i++)s+=-Math.log(rng());return s*theta;}
+
+// ---------- model (logistic regression) ----------
+function standardize(X,mean,std){const n=X.length,d=X[0].length;if(!mean){mean=new Array(d).fill(0);std=new Array(d).fill(0);for(const row of X)for(let j=0;j<d;j++)mean[j]+=row[j];for(let j=0;j<d;j++)mean[j]/=n;for(const row of X)for(let j=0;j<d;j++)std[j]+=(row[j]-mean[j])**2;for(let j=0;j<d;j++)std[j]=Math.sqrt(std[j]/n)+1e-9;}
+  const out=X.map(row=>row.map((v,j)=>(v-mean[j])/std[j]));return{Xs:out,mean,std};}
+function sigmoid(z){return 1/(1+Math.exp(-Math.max(-35,Math.min(35,z))));}
+function fit(X,y){const {Xs,mean,std}=standardize(X);const n=Xs.length,d=Xs[0].length;let w=new Array(d).fill(0),b=0;const lr=0.1,l2=1e-3,ep=250;
+  for(let e=0;e<ep;e++){const gw=new Array(d).fill(0);let gb=0;for(let i=0;i<n;i++){let z=b;for(let j=0;j<d;j++)z+=Xs[i][j]*w[j];const p=sigmoid(z),g=p-y[i];for(let j=0;j<d;j++)gw[j]+=g*Xs[i][j];gb+=g;}for(let j=0;j<d;j++)w[j]=w[j]-lr*(gw[j]/n+l2*w[j]);b-=lr*(gb/n);}
+  return {w,b,mean,std};}
+function predict(m,X){const {Xs}=standardize(X,m.mean,m.std);return Xs.map(row=>{let z=m.b;for(let j=0;j<row.length;j++)z+=row[j]*m.w[j];return sigmoid(z);});}
+function auc(yTrue,scores){const pos=[],neg=[];for(let i=0;i<yTrue.length;i++)(yTrue[i]===1?pos:neg).push(scores[i]);if(!pos.length||!neg.length)return 0.5;
+  const idx=scores.map((s,i)=>i).sort((a,b)=>scores[a]-scores[b]);const rank=new Array(scores.length);let i=0;while(i<idx.length){let jj=i;while(jj+1<idx.length&&scores[idx[jj+1]]===scores[idx[i]])jj++;const r=(i+1+jj+1)/2;for(let k=i;k<=jj;k++)rank[idx[k]]=r;i=jj+1;}
+  let sPos=0;for(let k=0;k<yTrue.length;k++)if(yTrue[k]===1)sPos+=rank[k];return (sPos-pos.length*(pos.length+1)/2)/(pos.length*neg.length);}
+
+// ---------- backtests ----------
+function subset(D,idx){return {X:idx.map(i=>D.X[i]),y:idx.map(i=>D.y[i])};}
+function walkForward(D,nFolds,embargo){
+  const days=[...new Set(D.day)].sort((a,b)=>a-b);
+  const blocks=splitArr(days,nFolds+1);const aucs=[];
+  for(let k=1;k<blocks.length;k++){const testDays=new Set(blocks[k]);const lo=Math.min(...blocks[k]);
+    let trainDays=days.filter(d=>d<lo);if(embargo>0)trainDays=trainDays.filter(d=>d<lo-embargo);if(!trainDays.length)continue;
+    const tdset=new Set(trainDays);const trIdx=[],teIdx=[];for(let i=0;i<D.day.length;i++){if(tdset.has(D.day[i]))trIdx.push(i);else if(testDays.has(D.day[i]))teIdx.push(i);}
+    const m=fit(trIdx.map(i=>D.X[i]),trIdx.map(i=>D.y[i]));const p=predict(m,teIdx.map(i=>D.X[i]));aucs.push(auc(teIdx.map(i=>D.y[i]),p));}
+  return aucs;
+}
+function naiveKfold(D,nFolds){const idx=D.X.map((_,i)=>i);const r2=mulberry32(42);for(let i=idx.length-1;i>0;i--){const j=Math.floor(r2()*(i+1));[idx[i],idx[j]]=[idx[j],idx[i]];}
+  const folds=splitArr(idx,nFolds);const aucs=[];for(let k=0;k<nFolds;k++){const te=folds[k];const tr=[].concat(...folds.filter((_,j)=>j!==k));const m=fit(tr.map(i=>D.X[i]),tr.map(i=>D.y[i]));const p=predict(m,te.map(i=>D.X[i]));aucs.push(auc(te.map(i=>D.y[i]),p));}return aucs;}
+function splitArr(a,n){const out=[],per=Math.floor(a.length/n),rem=a.length%n;let i=0;for(let k=0;k<n;k++){const sz=per+(k<rem?1:0);out.push(a.slice(i,i+sz));i+=sz;}return out;}
+const mean=a=>a.reduce((s,x)=>s+x,0)/(a.length||1);
+
+// ---------- UI ----------
+const $=id=>document.getElementById(id);
+function drawChart(foldAucs,leaky){
+  const W=700,H=200,pad=30;const n=foldAucs.length;
+  const x=i=>pad+(n<=1?0:(i*(W-2*pad)/(n-1)));const yv=v=>H-pad-((v-0.4)/(1.0-0.4))*(H-2*pad);
+  let s='<line x1="'+pad+'" y1="'+yv(0.5)+'" x2="'+(W-pad)+'" y2="'+yv(0.5)+'" stroke="#8b949e" stroke-dasharray="4 4" stroke-width="1"/>';
+  s+='<line x1="'+pad+'" y1="'+yv(leaky)+'" x2="'+(W-pad)+'" y2="'+yv(leaky)+'" stroke="#f0883e" stroke-dasharray="6 4" stroke-width="1.5"/>';
+  const pts=foldAucs.map((v,i)=>x(i)+','+yv(v)).join(' ');
+  s+='<polyline points="'+pts+'" fill="none" stroke="#2f81f7" stroke-width="2"/>';
+  foldAucs.forEach((v,i)=>{s+='<circle cx="'+x(i)+'" cy="'+yv(v)+'" r="4" fill="#2f81f7"/><text x="'+x(i)+'" y="'+(yv(v)-9)+'" fill="#e6edf3" font-size="11" text-anchor="middle">'+v.toFixed(2)+'</text>';});
+  ['0.5','0.7','0.9'].forEach(t=>{s+='<text x="4" y="'+(yv(+t)+3)+'" fill="#8b949e" font-size="10">'+t+'</text>';});
+  $('chart').innerHTML=s;
+}
+function run(){
+  const emb=+$('emb').value, folds=+$('folds').value;
+  $('o_emb').textContent=emb;$('o_folds').textContent=folds;
+  document.body.classList.add('busy');
+  setTimeout(()=>{
+    const wf=walkForward(DATA,folds,emb);const honest=mean(wf);
+    const lk=mean(naiveKfold(DATA,folds));
+    const infl=lk-honest;
+    $('nums').innerHTML=
+      '<div><div class="dim">Honest walk-forward (purged+embargoed)</div><div class="big good">'+honest.toFixed(3)+'</div></div>'+
+      '<div><div class="dim">Leaky random k-fold</div><div class="big warn">'+lk.toFixed(3)+'</div></div>'+
+      '<div><div class="dim">Leakage inflation</div><div class="big '+(infl>0?'warn':'dim')+'">'+(infl>=0?'+':'')+infl.toFixed(3)+'</div></div>';
+    $('expl').textContent = emb<HORIZON
+      ? 'Embargo ('+emb+') is below the 5-day label horizon → training labels still overlap the test window, so leakage isn’t fully purged. The random k-fold ignores time entirely and stays inflated (+'+infl.toFixed(3)+' over the honest score).'
+      : 'Embargo ('+emb+') ≥ the 5-day label horizon → overlapping labels are purged, so the walk-forward score is trustworthy. The gap to the leaky k-fold (+'+infl.toFixed(3)+') is exactly the leakage a naive CV hides.';
+    drawChart(wf,lk);
+    document.body.classList.remove('busy');
+  },30);
+}
+$('run').onclick=run;
+$('emb').addEventListener('change',run);$('folds').addEventListener('change',run);
+DATA=genData();run();
+</script>
 </body>
 </html>
