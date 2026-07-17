@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ml-ads-intelligence-sample — leakage-free backtest</title>
+  <style>
+    :root { --bg:#0d1117; --card:#161b22; --line:#30363d; --fg:#e6edf3; --dim:#8b949e; --accent:#2f81f7; --warn:#f0883e; }
+    * { box-sizing: border-box; }
+    body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.6 -apple-system,"Segoe UI",Roboto,sans-serif; }
+    .wrap { max-width: 820px; margin:0 auto; padding:40px 20px 80px; }
+    h1 { font-size:25px; margin:0 0 6px; }
+    .lede { color:var(--dim); margin:0 0 26px; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; margin:18px 0; }
+    img { max-width:100%; border-radius:10px; border:1px solid var(--line); background:#fff; }
+    table { width:100%; border-collapse:collapse; margin-top:8px; }
+    th,td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); }
+    th { color:var(--dim); font-size:13px; } td.n { text-align:right; font-variant-numeric:tabular-nums; }
+    .big { font-size:22px; font-weight:700; }
+    .good { color:#3fb950; } .warn { color:var(--warn); }
+    code { background:#1f2630; padding:1px 6px; border-radius:5px; font-size:13px; }
+    a { color:var(--accent); }
+    .foot { color:var(--dim); font-size:13px; margin-top:30px; border-top:1px solid var(--line); padding-top:16px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>ml-ads-intelligence-sample</h1>
+    <p class="lede">An honestly-backtested ad-profitability model. The point isn't the model —
+      it's the <strong>evaluation</strong>: campaign outcomes overlap in time, so a naive
+      cross-validation leaks the future and inflates the score. This uses a
+      <strong>purged, embargoed walk-forward</strong> (López de Prado) and shows the leaky
+      baseline side-by-side. All data is synthetic and deterministic.</p>
+
+    <div class="card">
+      <img src="backtest.png" alt="Honest walk-forward AUC per fold vs leaky k-fold" />
+    </div>
+
+    <div class="card">
+      <div style="display:flex; gap:24px; flex-wrap:wrap;">
+        <div><div class="dim">Honest walk-forward (purged + embargoed)</div><div class="big good">mean AUC 0.62</div></div>
+        <div><div class="dim">Leaky random k-fold (ignores time)</div><div class="big warn">AUC 0.68</div></div>
+        <div><div class="dim">Leakage inflation</div><div class="big warn">+0.05</div></div>
+      </div>
+      <p style="margin:14px 0 0; color:var(--dim);">The leaky k-fold reports ~0.05 AUC higher than the
+        honest backtest — a number you'd never reproduce in production. That gap is the whole point.</p>
+    </div>
+
+    <div class="card">
+      <strong>Honest walk-forward, AUC per fold (time →)</strong>
+      <table>
+        <thead><tr><th>Fold</th><th>Test days</th><th class="n">ROC-AUC</th></tr></thead>
+        <tbody>
+          <tr><td>1</td><td>70–138</td><td class="n">0.375</td></tr>
+          <tr><td>2</td><td>139–207</td><td class="n">0.822</td></tr>
+          <tr><td>3</td><td>208–276</td><td class="n">0.594</td></tr>
+          <tr><td>4</td><td>277–345</td><td class="n">0.774</td></tr>
+          <tr><td>5</td><td>346–414</td><td class="n">0.557</td></tr>
+        </tbody>
+      </table>
+      <p style="margin:10px 0 0; color:var(--dim);">Per-fold AUCs expose regime risk (fold 1 dips below
+        0.5 on an adverse extrapolated regime) that an averaged random CV hides completely.</p>
+    </div>
+
+    <div class="foot">
+      Reproduce: <code>pip install -r requirements.txt &amp;&amp; python demo.py</code> ·
+      numpy-only model + rank-based AUC, no sklearn · 17/17 tests ·
+      <a href="https://github.com/pvom/ml-ads-intelligence-sample">source on GitHub</a>. Synthetic data.
+    </div>
+  </div>
+</body>
+</html>
